@@ -1,0 +1,11 @@
+{
+  "name": "CYK AWIZO — kalendarz terminów pocztowych",
+  "short_name": "CYK AWIZO",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#c31923",
+  "description": "Automatyczny kalendarz drugich awiz, terminów odbioru i zwrotów."
+}

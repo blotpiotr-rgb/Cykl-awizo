@@ -1,0 +1,97 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#c8102e"><title>CYK AWIZO</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f7;color:#202124;font:16px/1.45 system-ui,Arial}header{background:#c8102e;color:white;padding:18px}.h{max-width:950px;margin:auto;display:flex;align-items:center;gap:14px}.logo{background:white;color:#c8102e;border-radius:15px;width:60px;height:60px;display:grid;place-items:center;font-size:36px;font-weight:bold}h1{margin:0;font-size:clamp(26px,5vw,36px)}header p{margin:0}main{max-width:950px;margin:18px auto;padding:0 12px}.launch{width:100%;padding:20px;background:#c8102e;color:white;font-size:24px;font-weight:bold;border:0;border-radius:15px;box-shadow:0 5px #8d1024;margin-bottom:15px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.card,.panel{background:white;border:1px solid #e1e4e8;border-radius:15px;padding:16px;margin:12px 0}.card h2{font-size:15px;color:#667085;margin:0 0 8px}.number{font-size:38px;font-weight:850}.alarm{background:#b7192e;color:white}.alarm h2{color:white}.panel h2{margin-top:0}.dateform{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.field{flex:1;min-width:190px}.field label{display:block;font-weight:bold;margin-bottom:5px}.field input{width:100%;padding:13px;border:1px solid #cbd0d7;border-radius:10px;font:inherit}.btn{padding:14px 18px;border:0;border-radius:10px;font-weight:bold;background:#c8102e;color:white;min-height:50px}.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.tabs button{padding:12px;background:#eceff3;border:0;border-radius:10px;font-weight:bold}.tabs button.active{background:#c8102e;color:white}.result{border:1px solid #e1e4e8;border-radius:12px;padding:13px;margin:8px 0}.tag{display:inline-block;background:#fde4e8;color:#9e1026;padding:4px 8px;border-radius:6px;font-size:12px;font-weight:bold;margin:3px}.note,.empty{color:#667085;font-size:13px}.empty{padding:10px}.secondary{background:#e9edf2;padding:10px;border:0;border-radius:9px;font-weight:bold}@media(max-width:620px){.cards{grid-template-columns:1fr 1fr}.cards .alarm{grid-column:1/-1}.dateform,.tabs{display:grid;grid-template-columns:1fr}.panel{padding:13px}}@media print{header,.launch,.dateform,.tabs{display:none}}
+</style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#c31923">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CYK AWIZO">
+
+</head><body><header><div class="h"><div class="logo">✉</div><div><h1>CYK AWIZO</h1><p>Automatyczny kalendarz terminów pocztowych</p></div></div></header><main>
+<button class="launch" id="open">📮 URUCHOM CYK AWIZO</button>
+<section class="panel"><h2>📅 Terminy na dziś</h2><p id="todayLabel"></p><div class="cards">
+<div class="card"><h2>📨 DRUGIE AWIZO</h2><div class="number" id="n2">0</div><div id="d2" class="note"></div></div>
+<div class="card"><h2>⏳ OSTATNI DZIEŃ ODBIORU</h2><div class="number" id="nl">0</div><div id="dl" class="note"></div></div>
+<div class="card alarm"><h2>🔴 LISTY DO ZWROTU</h2><div class="number" id="nr">0</div><div id="dr"></div></div></div></section>
+<section class="panel"><h2>🔎 Sprawdź dowolną datę pierwszego awiza</h2><p>Wpisz datę listów, które Cię interesują. To wyszukiwanie nie zmienia dzisiejszego pulpitu.</p><div class="dateform"><div class="field"><label for="lookup">Data pierwszego awiza</label><input id="lookup" type="date" min="2026-12-01" max="2027-12-31" value="2026-12-01"></div><button class="btn" id="check">SPRAWDŹ DATĘ</button></div><div id="lookupResults"><p class="note">Wybierz datę i kliknij „Sprawdź datę”.</p></div></section>
+<section class="panel"><h2>Podział procedur</h2><div class="tabs"><button class="active" data-kind="all">Wszystkie</button><button data-kind="court">⚖️ Sądowe<br>cywilne i karne</button><button data-kind="admin">🏛️ Administracyjne<br>zwykłe i podatkowe</button></div><p class="note">Nie wpisujesz ani nie zapisujesz żadnych listów. Aplikacja wylicza terminy kalendarzowo od 1 grudnia 2026.</p></section>
+<section class="panel"><h2>Założenia liczenia</h2><p>Ustawienia pomocnicze: drugie awizo po 7 dniach od pierwszego; sądowe — ostatni dzień odbioru po 14 dniach i zwrot po 15 dniach; administracyjne/podatkowe — okres 14 dni i zwrot po 14 dniach. Terminy trzeba zweryfikować z aktualnymi przepisami i procedurą danej przesyłki.</p><button class="secondary" id="print">Drukuj / zapisz PDF</button></section></main>
+<script>
+const $=id=>document.getElementById(id);
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function plus(s,n){let d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)}
+function fmt(s){return new Date(s+'T12:00:00').toLocaleDateString('pl-PL',{day:'2-digit',month:'2-digit',year:'numeric'})}
+let kind='all';
+function due(first,k){return {second:plus(first,7),last:plus(first,14),ret:plus(first,k==='court'?15:14)}}
+function kinds(){return kind==='all'?['court','admin']:[kind]}
+function nm(k){return k==='court'?'Sądowe cywilne/karne':'Administracyjne/podatkowe'}
+function renderToday(){let t=iso(new Date());$('todayLabel').textContent='Dzisiaj: '+fmt(t)+' · automatyczne wyliczenia od 1 grudnia 2026 r.';
+let dates=[];for(let day=1;day<=31;day++)dates.push('2026-12-'+String(day).padStart(2,'0'));for(let m=1;m<=12;m++){let n=new Date(2027,m,0).getDate();for(let day=1;day<=n;day++)dates.push('2027-'+String(m).padStart(2,'0')+'-'+String(day).padStart(2,'0'))}
+let s=[],l=[],r=[];dates.forEach(f=>kinds().forEach(k=>{let d=due(f,k);if(d.second===t)s.push({f,k});if(d.last===t)l.push({f,k});if(d.ret===t)r.push({f,k})}));
+$('n2').textContent=s.length;$('d2').innerHTML=s.map(x=>fmt(x.f)+' · '+nm(x.k)).join('<br>')||'Brak terminów dziś';$('nl').textContent=l.length;$('dl').innerHTML=l.map(x=>fmt(x.f)+' · '+nm(x.k)).join('<br>')||'Brak terminów dziś';$('nr').textContent=r.length;$('dr').innerHTML=r.map(x=>'<b>'+fmt(x.f)+' · '+nm(x.k)+'</b>').join('<br>')||'Brak zwrotów dziś'}
+$('check').onclick=()=>{let f=$('lookup').value;if(!f){alert('Wybierz datę pierwszego awiza.');return}let rows=kinds().map(k=>({kind:k,...due(f,k)}));$('lookupResults').innerHTML='<h3>Terminy dla pierwszego awiza z '+fmt(f)+'</h3>'+rows.map(d=>'<div class="result"><b>'+nm(d.kind)+'</b><div><span class="tag">Drugie awizo: '+fmt(d.second)+'</span><span class="tag">Ostatni dzień odbioru: '+fmt(d.last)+'</span><span class="tag" style="background:#c8102e;color:white">Zwrot: '+fmt(d.ret)+'</span></div></div>').join('')};
+document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{kind=b.dataset.kind;document.querySelectorAll('[data-kind]').forEach(x=>x.classList.toggle('active',x===b));renderToday();if($('lookup').value)$('check').click()});
+$('open').onclick=()=>document.querySelector('.panel').scrollIntoView({behavior:'smooth'});$('print').onclick=()=>window.print();renderToday();
+</script>
+<section id="monthly-print" class="panel" style="margin-top:24px">
+  <h2>📅 MIESIĘCZNA TABELA AWIZ</h2>
+  <div class="controls" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <label for="print-month">Miesiąc:</label>
+    <input id="print-month" type="month" value="2026-12">
+    <button type="button" class="primary" onclick="printMonthlyTable()">DRUKUJ TABELĘ MIESIĘCZNĄ</button>
+  </div>
+  <p class="muted">Tabela pokazuje dla każdego dnia miesiąca, jakie pierwsze awiza przypadają na drugie awizo, ostatni dzień odbioru i zwrot — zgodnie z wybranym filtrem procedury.</p>
+  <div id="monthly-table-preview"></div>
+</section>
+
+<script>
+function printMonthlyTable() {
+  const monthInput = document.getElementById('print-month');
+  const month = monthInput.value;
+  if (!month) { alert('Wybierz miesiąc.'); return; }
+  const [year, monthNum] = month.split('-').map(Number);
+  const days = new Date(year, monthNum, 0).getDate();
+  const filterEl = document.querySelector('input[name="procedure"]:checked, select#procedure-filter, #procedure-filter');
+  let procedureFilter = 'all';
+  if (filterEl) {
+    if (filterEl.tagName === 'SELECT') procedureFilter = filterEl.value;
+    else if (filterEl.type === 'radio') procedureFilter = filterEl.value;
+  }
+  const rows = [];
+  for (let d = 1; d <= days; d++) {
+    const due = new Date(year, monthNum - 1, d);
+    const dateStr = `${year}-${String(monthNum).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const second = [], last = [], returns = [];
+    for (let first = new Date(2026, 11, 1); first <= new Date(2027, 11, 31); first.setDate(first.getDate() + 1)) {
+      const firstStr = `${first.getFullYear()}-${String(first.getMonth()+1).padStart(2,'0')}-${String(first.getDate()).padStart(2,'0')}`;
+      const types = [
+        {key:'court', label:'Sądowe', second:7, last:14, ret:15},
+        {key:'admin', label:'Administracyjne', second:7, last:14, ret:14}
+      ];
+      for (const t of types) {
+        if (procedureFilter !== 'all' && procedureFilter !== t.key && !(procedureFilter === 'tax' && t.key === 'admin')) continue;
+        const add = n => { const x = new Date(first); x.setDate(x.getDate()+n); return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`; };
+        if (add(t.second) === dateStr) second.push(`${firstStr} (${t.label})`);
+        if (add(t.last) === dateStr) last.push(`${firstStr} (${t.label})`);
+        if (add(t.ret) === dateStr) returns.push(`${firstStr} (${t.label})`);
+      }
+    }
+    rows.push(`<tr><td>${String(d).padStart(2,'0')}.${String(monthNum).padStart(2,'0')}.${year}</td><td>${second.join('<br>') || '—'}</td><td>${last.join('<br>') || '—'}</td><td>${returns.join('<br>') || '—'}</td></tr>`);
+  }
+  const table = `<h2>CYK AWIZO — ${String(monthNum).padStart(2,'0')}/${year}</h2><table><thead><tr><th>Data</th><th>Drugie awizo</th><th>Ostatni dzień odbioru</th><th>Zwrot</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  document.getElementById('monthly-table-preview').innerHTML = table;
+  const w = window.open('', '_blank');
+  w.document.write(`<html><head><title>CYK AWIZO — tabela miesięczna</title><style>body{font-family:Arial,sans-serif;padding:20px}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #999;padding:6px;vertical-align:top}th{background:#eee}h2{margin-bottom:16px}@media print{body{padding:0}}</style></head><body>${table}<script>window.onload=()=>window.print();<\/script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+
+</body></html>`);
+  w.document.close();
+}
+document.getElementById('print-month')?.addEventListener('change', printMonthlyTable);
+</script>
+
+</body></html>

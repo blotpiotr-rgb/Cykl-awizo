@@ -1,0 +1,11 @@
+CYK AWIZO — Android
+
+To jest paczka web-app/PWA. Aby dodać ikonę do ekranu głównego, pliki muszą być dostępne z adresu HTTPS (np. na hostingu lub serwerze). Sam ZIP otwarty z telefonu nie pozwala Chrome poprawnie zainstalować PWA.
+
+Najprostsza metoda:
+1. Udostępnij folder CYK_AWIZO_Android na hostingu HTTPS.
+2. Otwórz adres aplikacji w Chrome na Androidzie.
+3. Menu ⋮ → „Dodaj do ekranu głównego” / „Zainstaluj aplikację”.
+4. Ikona CYK AWIZO pojawi się na ekranie głównym.
+
+Uwaga: ten pakiet zawiera aplikację i pliki PWA, ale nie jest APK i nie ma jeszcze publicznego adresu HTTPS.
