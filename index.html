@@ -29,13 +29,14 @@ button.secondary{background:var(--red);color:white;border:0;font-weight:700;marg
 <div class="tile"><h3>⌛ OSTATNI DZIEŃ ODBIORU</h3><div class="num" id="holdCount">0</div><div class="resultlist" id="holdList">Brak terminów na dziś</div></div>
 <div class="tile alert"><h3>🔴 LISTY DO ZWROTU</h3><div class="num" id="returnCount">0</div><div class="resultlist" id="returnList">Brak terminów na dziś</div></div></div>
 <p class="small">Podsumowanie wyszukuje terminy przypadające na dzisiejszą datę w tabeli awizacji 2026.</p></section>
-<section class="card" id="scanCard"><h2>📷 Skanuj kod przesyłki</h2><p class="intro">Zeskanuj kod kreskowy lub wpisz numer przesyłki. Następnie otwórz oficjalne śledzenie Poczty Polskiej.</p><video id="scanVideo" playsinline style="display:none;width:100%;max-height:320px;border-radius:16px;background:#111"></video><button class="secondary" id="scanStart" onclick="startScan()">📷 URUCHOM SKANER</button><button class="secondary" id="scanStop" onclick="stopScan()" style="display:none;background:#555">ZATRZYMAJ SKANER</button><label for="trackingCode">Numer przesyłki</label><input id="trackingCode" type="text" placeholder="np. RR123456789PL" autocomplete="off"><button class="secondary" onclick="openTracking()">🔎 OTWÓRZ ŚLEDZENIE POCZTY</button><p id="scanMsg" class="small" aria-live="polite">Skanowanie działa w przeglądarkach obsługujących BarcodeDetector. Jeśli skaner nie ruszy, wpisz numer ręcznie.</p><p class="small"><b>Ważne:</b> sam kod kreskowy nie zawiera dat II awiza ani końca przechowywania. Ta wersja otwiera śledzenie Poczty Polskiej; terminy awizacji nadal wylicza osobny kalkulator z arkusza 2026.</p><div class="apiBox" style="margin-top:16px;padding:16px;border:2px solid #d8e5ee;border-radius:14px;background:#f7fbff">
-<h3>📡 Automatyczne pobieranie historii</h3>
-<p class="small">Po wpisaniu lub zeskanowaniu numeru aplikacja spróbuje połączyć się z oficjalnym API śledzenia Poczty Polskiej, pobrać historię zdarzeń i wyświetlić ją czytelnie. Publiczne API może jednak zablokować bezpośrednie zapytanie z GitHub Pages (CORS).</p>
-<button class="secondary" onclick="fetchShipment()">📥 POBIERZ DANE PRZESYŁKI</button>
-<p id="apiMsg" class="small" aria-live="polite"></p>
-<div id="shipmentDetails"></div>
-</div></section>
+<section class="card" id="scanCard"><h2>📷 Skanuj kod przesyłki</h2><p class="intro">Zeskanuj kod kreskowy lub wpisz numer przesyłki. Następnie otwórz oficjalne śledzenie Poczty Polskiej.</p><video id="scanVideo" playsinline style="display:none;width:100%;max-height:320px;border-radius:16px;background:#111"></video><button class="secondary" id="scanStart" onclick="startScan()">📷 URUCHOM SKANER</button><button class="secondary" id="scanStop" onclick="stopScan()" style="display:none;background:#555">ZATRZYMAJ SKANER</button><label for="trackingCode">Numer przesyłki</label><input id="trackingCode" type="text" placeholder="np. RR123456789PL" autocomplete="off"><button class="secondary" onclick="openTracking()">🔎 OTWÓRZ ŚLEDZENIE POCZTY</button><p id="scanMsg" class="small" aria-live="polite">Skanowanie działa w przeglądarkach obsługujących BarcodeDetector. Jeśli skaner nie ruszy, wpisz numer ręcznie.</p><p class="small"><b>Ważne:</b> sam kod kreskowy nie zawiera dat II awiza ani końca przechowywania. Ta wersja otwiera śledzenie Poczty Polskiej; terminy awizacji nadal wylicza osobny kalkulator z arkusza 2026.</p><div style="margin-top:14px;padding:14px;border:2px solid #d5dce5;border-radius:12px;background:#fff">
+<label for="trackingCopyBox"><b>Numer przesyłki do skopiowania</b></label>
+<input id="trackingCopyBox" type="text" readonly placeholder="Numer pojawi się po skanowaniu" style="width:100%;font-size:20px;padding:12px;box-sizing:border-box">
+<button class="secondary" onclick="copyTrackingNumber()">📋 KOPIUJ NUMER</button>
+<button class="secondary" onclick="openPPTracking()">🌐 OTWÓRZ ŚLEDZENIE POCZTY</button>
+<p id="copyFeedback" class="small" aria-live="polite"></p>
+</div>
+</section>
 <section class="card calculator" id="calculator"><h2>📬 Sprawdź konkretną przesyłkę</h2><label for="date">Data I awizo</label><input id="date" type="date" min="2026-01-01" max="2026-12-31">
 <label for="kind">Rodzaj przesyłki</label><select id="kind"><option value="admin">Administracyjne / podatkowe / ogólne</option><option value="civil">Cywilne / karne</option></select><button class="secondary" onclick="calculate()">WYLICZ TERMINY</button><div class="grid" id="calcResults" style="margin-top:16px"></div></section>
 <section class="card monthcontrols"><h2>📅 Tabela miesięczna</h2><label for="month">Wybierz miesiąc</label><select id="month" onchange="showMonth()"></select><button class="secondary" onclick="window.print()">🖨️ Drukuj / zapisz PDF</button><div id="monthly" class="tablewrap" style="margin-top:18px"></div></section></main>
@@ -58,26 +59,31 @@ for(let i=0;i<12;i++){let o=document.createElement("option");o.value=i+1;o.textC
 function showMonth(){let m=+document.getElementById("month").value,rows=Object.entries(DATA).filter(([d])=>+d.slice(5,7)===m).sort(([a],[b])=>a.localeCompare(b));let h='<table><thead><tr><th>I awizo</th><th>II awizo</th><th>Adm. przech.</th><th>Adm. zwrot</th><th>Cyw. przech.</th><th>Cyw. zwrot</th></tr></thead><tbody>';for(let [d,x] of rows)h+='<tr>'+[x.first,x.second,x.adminHold,x.adminReturn,x.civilHold,x.civilReturn].map(v=>'<td>'+v+'</td>').join("")+'</tr>';document.getElementById("monthly").innerHTML=h+'</tbody></table>'}
 document.getElementById("date").value=Object.keys(DATA).includes(isoToday())?isoToday():"2026-12-22";dashboard();calculate();showMonth();if("serviceWorker" in navigator)navigator.serviceWorker.register("./service-worker.js").catch(()=>{});
 </script><script>
-
-// API Poczty Polskiej USS 2.0 — wymaga własnego tokenu API_KEY.
-function fetchShipment(){
- const number=document.getElementById('trackingCode').value.trim();
- const token=document.getElementById('apiToken').value.trim();
- const msg=document.getElementById('apiMsg'),out=document.getElementById('shipmentDetails');
- out.innerHTML='';
- if(!number){msg.textContent='Najpierw zeskanuj lub wpisz numer przesyłki.';return}
- if(!token){msg.textContent='Wklej token API Poczty Polskiej. Nie wpisuj tu hasła do konta.';return}
- msg.textContent='Wysyłam zapytanie do systemu Poczty Polskiej…';
- const url='https://uss.poczta-polska.pl/uss/v2.0/tracking/checkmailex?'+new URLSearchParams({number:number,language:'PL',states:'true'});
- fetch(url,{method:'GET',headers:{'Accept':'application/json','api_key':token}})
- .then(async r=>{const t=await r.text();if(!r.ok)throw new Error('HTTP '+r.status+' — '+t);return JSON.parse(t)})
- .then(data=>{
-   msg.textContent='Odpowiedź API otrzymana. Poniżej dane i historia (nazwy pól zależą od odpowiedzi systemu).';
-   out.innerHTML='<pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#fff;padding:12px;border-radius:10px;font-size:13px"></pre>';
-   out.querySelector('pre').textContent=JSON.stringify(data,null,2);
- })
- .catch(e=>{
-   msg.textContent='Nie udało się pobrać danych: '+e.message+'. Możliwy brak uprawnień tokenu albo blokada CORS przeglądarki. W takim przypadku potrzebny będzie mały serwer pośredniczący; sama strona GitHub Pages nie wystarczy.';
- });
+function getTrackingNumber(){
+ const ids=['trackingCode','trackingNumber','barcodeInput','shipmentNumber'];
+ for(const id of ids){const el=document.getElementById(id);if(el&&el.value.trim())return el.value.trim();}
+ const box=document.getElementById('trackingCopyBox');return box?box.value.trim():'';
 }
+function syncTrackingCopyBox(){
+ const box=document.getElementById('trackingCopyBox');
+ if(box)box.value=getTrackingNumber();
+}
+async function copyTrackingNumber(){
+ const num=getTrackingNumber(),fb=document.getElementById('copyFeedback');
+ if(!num){fb.textContent='Najpierw zeskanuj lub wpisz numer przesyłki.';return;}
+ const box=document.getElementById('trackingCopyBox');box.value=num;box.focus();box.select();
+ try{
+  if(navigator.clipboard && window.isSecureContext){await navigator.clipboard.writeText(num);fb.textContent='✅ Numer skopiowany. Możesz wkleić go na stronie Poczty.';}
+  else if(document.execCommand('copy')){fb.textContent='✅ Numer skopiowany. Możesz wkleić go na stronie Poczty.';}
+  else{fb.textContent='Numer zaznaczony. Wybierz Kopiuj z menu telefonu.';}
+ }catch(e){fb.textContent='Numer zaznaczony. Przytrzymaj pole i wybierz Kopiuj.';}
+}
+function openPPTracking(){
+ const num=getTrackingNumber();
+ if(!num){document.getElementById('copyFeedback').textContent='Najpierw zeskanuj lub wpisz numer.';return;}
+ syncTrackingCopyBox();
+ window.open('https://www.poczta-polska.pl/sledzenie-przesylek/','_blank');
+ document.getElementById('copyFeedback').textContent='Strona Poczty otwarta. Numer jest w polu aplikacji — przytrzymaj je i wybierz Kopiuj, potem wklej na stronie śledzenia.';
+}
+document.addEventListener('input',e=>{if(['trackingCode','trackingNumber','barcodeInput','shipmentNumber'].includes(e.target.id))syncTrackingCopyBox();});
 </script></body></html>
